@@ -1,6 +1,24 @@
 #!/bin/sh
 set -e
 
+if [ "${CRON_LOG:-0}" = "1" ]; then
+	CRON_LOG_FILE="$(mktemp "${TMPDIR:-/tmp}/$(basename "$0").log.XXXXXX")" || exit 1
+	# Preserve the real stdout/stderr so cron still sees failures.
+	exec 3>&1 4>&2
+	cleanup() {
+		rc=$?
+		exec 1>&3 2>&4
+		if [ "$rc" -ne 0 ] && [ -f "$CRON_LOG_FILE" ]; then
+			printf '\n=== %s failed with exit code %d ===\n' "$0" "$rc" >&2
+			cat "$CRON_LOG_FILE" >&2
+		fi
+		rm -f -- "$CRON_LOG_FILE"
+		exit "$rc"
+	}
+	trap 'cleanup' EXIT
+	exec >"$CRON_LOG_FILE" 2>&1
+fi
+
 winget_package_path() {
 	package=${1:?}
 	package_path="$(echo "$package" | cut -c1 | tr '[:upper:]' '[:lower:]')/$(echo "$package" | tr '.' '/')"
@@ -171,4 +189,85 @@ winget install --source winget Microsoft.VisualStudio.Community --override '--qu
 "
 }
 
-visualstudio_box_update
+cmd_update() {
+	visualstudio_box_update
+}
+
+tools="git packer vagrant VBoxManage"
+
+check_tools() {
+	for tool in $tools; do
+		command -v "${tool}" >/dev/null 2>&1 || (
+			echo "Missing ${tool}" >&2
+			exit 1
+		)
+	done
+}
+
+CRON_TAG="# windows-box-builder"
+CRON_HOUR=20
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SELF="${SCRIPT_DIR}/$(basename "$0")"
+
+cmd_schedule() {
+	check_tools
+
+	# Collect unique directories of required tools so cron can find them
+	tool_path=""
+	for tool in $tools ioreg; do
+		tool_bin="$(command -v "${tool}" 2>/dev/null)" || continue
+		tool_dir="$(dirname "${tool_bin}")"
+		case ":${tool_path}:" in
+		*:"${tool_dir}":*) ;;
+		"${tool_dir}":*) ;;
+		*:"${tool_dir}") ;;
+		*) tool_path="${tool_path:+${tool_path}:}${tool_dir}" ;;
+		esac
+	done
+
+	cron_line="0 ${CRON_HOUR} * * * PATH=\"${tool_path}:\$PATH\" CRON_LOG=1 sh ${SELF} update ${CRON_TAG}"
+	(
+		crontab -l 2>/dev/null | grep -v "${CRON_TAG}" || true
+		echo "${cron_line}"
+	) | crontab -
+	echo "Cron job installed (daily at ${CRON_HOUR}:00 local time)"
+}
+
+cmd_unschedule() {
+	before="$(crontab -l 2>/dev/null)" || true
+	after="$(echo "${before}" | grep -v "${CRON_TAG}")" || true
+	if [ "${before}" != "${after}" ]; then
+		echo "${after}" | crontab -
+		echo "Cron job removed"
+	fi
+}
+
+usage() {
+	cat <<EOF
+Usage: $(basename "$0") <command>
+
+Automated Windows Vagrant/VirtualBox box builder using Chef/Bento.
+
+Commands:
+  update       Build a new image only if the latest one is outdated or missing
+  schedule     Register a daily cron job that runs 'update'
+  unschedule   Remove scheduled cron job
+  help         Show this message
+EOF
+}
+
+[ $# -ne 1 ] && {
+	show_usage
+	exit 1
+}
+case "$1" in
+update) cmd_update ;;
+schedule) cmd_schedule ;;
+unschedule) cmd_unschedule ;;
+help) usage ;;
+*)
+	echo "ERROR: Unknown command '$1'" >&2
+	show_usage
+	exit 1
+	;;
+esac
