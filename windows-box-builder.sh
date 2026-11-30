@@ -140,7 +140,7 @@ box_build_add() {
 }
 
 visualstudio_box_update() {
-	box="local/visualstudio"
+	box="local/windows-visualstudio"
 	box_epoch=$(vagrant_box_epoch "${box}")
 	if [ -n "$box_epoch" ]; then
 		pkg_epoch=$(date_epoch "$(winget_package_date "Microsoft.VisualStudio.Community")")
