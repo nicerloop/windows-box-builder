@@ -79,10 +79,10 @@ packer_box_build() {
 		cd "$workspace" || exit 1
 		if [ -d .git ]; then
 			git pull
+			git reset --hard HEAD
 		else
 			git clone https://github.com/chef/bento.git .
 		fi
-		git reset --hard
 		rm -rvf builds/build_complete
 		var_file=os_pkrvars/windows/windows-11-aarch64.pkrvars.hcl
 		if [ -n "$vm_name" ]; then
