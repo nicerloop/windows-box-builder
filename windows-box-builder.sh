@@ -225,7 +225,7 @@ cmd_schedule() {
 		esac
 	done
 
-	cron_line="0 ${CRON_HOUR} * * * PATH=\"${tool_path}:\$PATH\" CRON_LOG=1 sh ${SELF} update ${CRON_TAG}"
+	cron_line="0 ${CRON_HOUR} * * * LANG=C.UTF-8 PATH=\"${tool_path}:\$PATH\" CRON_LOG=1 sh ${SELF} update ${CRON_TAG}"
 	(
 		crontab -l 2>/dev/null | grep -v "${CRON_TAG}" || true
 		echo "${cron_line}"
