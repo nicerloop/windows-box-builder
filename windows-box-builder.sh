@@ -257,7 +257,7 @@ EOF
 }
 
 [ $# -ne 1 ] && {
-	show_usage
+	usage
 	exit 1
 }
 case "$1" in
@@ -267,7 +267,7 @@ unschedule) cmd_unschedule ;;
 help) usage ;;
 *)
 	echo "ERROR: Unknown command '$1'" >&2
-	show_usage
+	usage
 	exit 1
 	;;
 esac
