@@ -175,6 +175,9 @@ winget install --source winget Git.Git
 Write-Host 'Installing GitLab Runner...'
 winget install --source winget GitLab.Runner
 
+Write-Host 'Installing Microsoft PowerShell...'
+winget install --source winget Microsoft.PowerShell
+
 Write-Host 'Configurating Git...'
 New-ItemProperty -Path 'HKLM:/SYSTEM/CurrentControlSet/Control/FileSystem' -Name 'LongPathsEnabled' -Value 1 -PropertyType DWORD -Force
 C:/Progra~1/Git/bin/git config --system core.longpaths true
